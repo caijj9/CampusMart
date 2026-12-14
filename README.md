@@ -8,7 +8,7 @@
 
 | 维度 | 结果 | 怎么验的 |
 |---|---|---|
-| 接口 | **40 个，全部可用**（用户 / 分类 / 商品 / 订单 / 收藏 / 评价 / 管理端） | 全链路回归脚本 **66 项断言全过** |
+| 接口 | **40 个**（用户 / 分类 / 商品 / 订单 / 收藏 / 评价 / 管理端） | 全链路回归脚本 **69 项断言通过** |
 | 并发 | 50 线程抢购 → **恰好 1 单**；20 线程共用一张幂等票 → **恰好 1 单**；10 线程评同一单 → **恰好 1 条** | [`scripts/concurrency_test.py`](scripts/concurrency_test.py) |
 | 缓存 | 4000 次并发打详情页，命中率 **99.88%**，MySQL 实际只被查 **5 次** | Redis `info commandstats` + MySQL `Com_select` |
 | 数据一致性 | 下单用乐观锁 + CAS 双保险，取消 / 超时 / 支付三方竞争后**状态唯一且自洽** | 并发脚本 C4b 组 |
@@ -27,15 +27,19 @@
 
 ## 快速开始
 
-**前置**：JDK 17+ ｜ Maven 3.9+ ｜ MySQL 8.x（本地 3306）｜ **Redis（本地 6379）**
+**前置**：JDK 17+ ｜ Maven 3.9+ ｜ MySQL 8.x（本地 3306）｜ Redis（本地 6379）｜ Node.js（首次在 `web` 运行 `npm ci`）
 
 ### 方式一：一键启动（Windows）
+
+在 IDEA 直接运行 `CampusMartApplication` 时，如需后端就绪后自动启动 Vite，将本地 `application.yml` 的 `campusmart.dev-frontend.enabled` 设为 `true`。必要时设置 `directory` 为 `web` 的绝对路径、`node` 为 Node.js 可执行文件。示例配置默认关闭；5199 已有监听时跳过。本机 Vite 日志在 `target/startup/idea-frontend.log`。
 
 ```bat
 start.bat
 ```
 
-它会依次自检 5 项：配置文件是否存在 → Redis 是否在跑 → MySQL 是否在跑 → 库和表是否建好（没有就从 `sql/init.sql` 建）→ 启动应用。任一项不通过会明确告诉你缺什么，不会闷头报错。
+脚本检查配置、Redis、MySQL 和数据库后，先启动后端。等 8080 的接口就绪，再自动启动 5199 的前端。看到 `Ready` 后打开 <http://127.0.0.1:5199/login>。保留启动窗口；按 `Ctrl+C` 可停止这次启动的两个进程。启动日志在 `target/startup/`。
+
+如果已在 IDEA 或其他窗口启动 CampusMart 后端，可以运行 `start.bat -UseRunningBackend`，只启动前端并连接现有后端。此模式不会停止原有后端。若 5199 已被占用，请先停止对应前端再运行。
 
 ### 方式二：手动 5 步
 
@@ -350,13 +354,13 @@ HTTP 状态码恒为 200，业务结果看 `code`：
 仓库内四套脚本，**只用 Python 标准库，无需 `pip install`**，成功退出码 0、有失败项非 0：
 
 ```bash
-python scripts/e2e_full_flow.py      # 全链路：8 个环节 66 项断言
+python scripts/e2e_full_flow.py      # 全链路：8 个环节 69 项断言（含热缓存回归）
 python scripts/concurrency_test.py   # 并发：6 组证据（含两次 40 秒等待，约 90 秒）
 python scripts/verify_init_sql.py    # init.sql 从零建库 + 幂等 + 与真库 DDL 比对
 python scripts/verify_config.py      # yml 与示例键结构一致 + 敏感信息未入库
 ```
 
-详见 [`scripts/README.md`](scripts/README.md)。接口用例清单见 [`docs/test-cases.md`](docs/test-cases.md)。
+详见 [`scripts/README.md`](scripts/README.md)。接口用例清单见 [`docs/test-cases.md`](docs/test-cases.md)，本次验收结果见 [交付验收记录](docs/delivery-acceptance-2026-11-03.md)。
 
 ## 前端
 

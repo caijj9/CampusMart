@@ -11,6 +11,8 @@ import com.itcjj.campusmart.vo.OrderDetailVO;
 import com.itcjj.campusmart.vo.OrderListVO;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.itcjj.campusmart.common.CodeEnum;
 import com.itcjj.campusmart.dto.OrderCreateDTO;
 import com.itcjj.campusmart.entity.Order;
@@ -134,6 +136,7 @@ public class OrderServiceImpl implements OrderService {
         order.setAmount(product.getPrice());            // 快照
         order.setStatus(OrderStatus.PENDING_PAYMENT.getCode());
         orderMapper.insert(order);
+        evictProductDetailAfterCommit(productId);
         log.info("订单创建成功，买家{}，卖家{}，订单号：{}", order.getBuyerId(), order.getSellerId(), order.getOrderNo());
         return order.getId();                           // insert 后 MP 会把自增 id 回填进来
     }
@@ -256,6 +259,7 @@ public class OrderServiceImpl implements OrderService {
                 .eq(Product::getStatus, 2)          // ⚠️ 只有「已售出」才回滚
                 .set(Product::getStatus, 1));
 
+        evictProductDetailAfterCommit(order.getProductId());
         log.info("订单取消成功 -> orderId={}, buyerId={}", orderId, order.getBuyerId());
     }
 
@@ -297,9 +301,23 @@ public class OrderServiceImpl implements OrderService {
                 .set(Product::getStatus, 1));
 
         // ③ 删商品详情缓存（否则缓存里还是「已售出」，最长 30 分钟不更新）
-        redisTemplate.delete(CacheKeys.PRODUCT_DETAIL_PREFIX + order.getProductId());
+        evictProductDetailAfterCommit(order.getProductId());
 
         log.info("超时订单已关闭 -> orderId={}, buyerId={}", orderId, order.getBuyerId());
+    }
+
+    private void evictProductDetailAfterCommit(Long productId) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    redisTemplate.delete(CacheKeys.PRODUCT_DETAIL_PREFIX + productId);
+                } catch (RuntimeException e) {
+                    // 数据库已提交，缓存异常不能让调用者误以为订单操作失败。
+                    log.warn("订单操作已提交，商品详情缓存清理失败 -> productId={}", productId, e);
+                }
+            }
+        });
     }
 
     // ==================== 列表 ====================

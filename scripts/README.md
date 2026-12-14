@@ -26,7 +26,7 @@ scripts/
 ## 一键跑全部校验
 
 ```powershell
-python scripts\e2e_full_flow.py      # 全链路：66 项断言
+python scripts\e2e_full_flow.py      # 全链路：69 项断言（含热缓存回归）
 python scripts\concurrency_test.py   # 并发：5 组证据（含 2 次 40 秒等待，约 90 秒）
 python scripts\verify_init_sql.py    # init.sql：从零建库 + 幂等 + 与真库结构比对
 python scripts\verify_config.py      # 配置：yml 与示例结构一致 + 敏感信息未入库

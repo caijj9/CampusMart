@@ -244,6 +244,24 @@ def main():
             token=seller_token)
     check("买自己的商品 → 2004", r.get("code") == 2004, r)
 
+    # 独立商品验证两次热缓存状态切换，主订单继续走收货与评价。
+    def detail_status(pid):
+        response = req("GET", f"/product/{pid}", token=buyer_token)
+        return (response.get("data") or {}).get("status")
+
+    check("热缓存：下单前详情为在售", detail_status(tmp_id) == 1)
+    cache_token = req("GET", "/order/token", token=buyer_token).get("data")
+    cache_order = req("POST", "/order/create", {"productId": tmp_id, "token": cache_token},
+                      token=buyer_token)
+    check("热缓存：下单后详情立即变为已售出",
+          cache_order.get("code") == 0 and detail_status(tmp_id) == 2)
+    if cache_order.get("code") == 0:
+        cancelled = req("PUT", f"/order/cancel/{cache_order['data']}", token=buyer_token)
+        check("热缓存：手动取消后详情立即恢复在售",
+              cancelled.get("code") == 0 and detail_status(tmp_id) == 1)
+    else:
+        check("热缓存：手动取消后详情立即恢复在售", False, "未创建测试订单")
+
     token1 = req("GET", "/order/token", token=buyer_token).get("data")
     check("领到一次性下单凭证", bool(token1))
 

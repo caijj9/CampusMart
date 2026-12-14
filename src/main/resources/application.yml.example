@@ -46,6 +46,10 @@ mybatis-plus:
 
 # JWT 配置
 campusmart:
+  dev-frontend:
+    enabled: false
+    directory: web
+    node: node
   jwt:
     # 签名密钥：至少 32 个字符（越长的密钥算法会自动升级，见 notes）
     # 生产环境务必换成随机长字符串，且绝不能提交到 git
